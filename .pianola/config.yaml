@@ -1,0 +1,59 @@
+language:
+  texts: Italian
+
+tracker:
+  kind: github
+  issue:
+    url: https://github.com/magobaol/ff-secrets-cli/issues/{key}
+    create: gh issue create --title "{summary}" --body-file {file} --label "{label}" --label "st:ready"
+    transition: gh issue edit {key} --remove-label "st:ready,st:in-progress,st:in-review,st:changes-requested,st:human-review,st:ready-to-merge,st:done" --add-label "{status}" && { [ "{status}" != "st:done" ] || gh issue close {key}; }
+    list:
+      ready: gh issue list --state open --label "st:ready" --json number,title,labels
+      started: gh issue list --state open --json number,title,labels --jq '[.[] | select(any(.labels[].name; IN("st:in-progress", "st:in-review", "st:changes-requested", "st:human-review", "st:ready-to-merge")))]'
+
+git_host:
+  kind: github
+  pr:
+    title_pattern: "{title} (#{key})"
+    description_header: "Refs #{key}"
+    merge: gh pr merge {pr} --squash
+
+workspace:
+  common:
+    branch:
+      base: main
+      pattern: feature/{number}-{slug}
+      slug: two or three words from the title, lowercase, no accents, joined by hyphens, max 30 characters
+  build:
+    worktree_dir: ../ff-secrets-cli-wt/{number}-{slug}/build
+  review-ai:
+    worktree_dir: ../ff-secrets-cli-wt/{number}-{slug}/review-ai
+  review-human:
+    worktree_dir: ../ff-secrets-cli-wt/{number}-{slug}/review-human
+
+risk:
+  low:
+    label: "risk:low"
+    needs_human_review: true
+  high:
+    label: "risk:high"
+
+coordination:
+  max_parallel_issues: 3
+  max_review_rounds: 2
+  max_checks_wait_minutes: 30
+
+workflow:
+  status:
+    ready: "st:ready"
+    in_progress: "st:in-progress"
+    in_review: "st:in-review"
+    changes_requested: "st:changes-requested"
+    human_review: "st:human-review"
+    ready_to_merge: "st:ready-to-merge"
+    done: "st:done"
+
+models:
+  issue_manager: claude-opus-5-5
+  developer: claude-opus-5-5
+  reviewer: claude-opus-5-5
